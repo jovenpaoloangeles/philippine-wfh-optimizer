@@ -104,6 +104,7 @@ const Index = () => {
             <PlanCalendar
               plan={plan}
               location={config.location}
+              requiredWfhDays={config.requiredWfhDays}
               today={today}
               month={month}
               onMonthChange={setMonth}

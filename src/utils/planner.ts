@@ -72,6 +72,7 @@ const buildModel = (input: PlanInput): Model => {
       status: 'office',
     };
     const weekday = getDay(date);
+    const required = input.requiredWfhDays.includes(weekday) && mark !== 'free';
 
     if (mark === 'office') {
       day.fixed = false;
@@ -88,9 +89,9 @@ const buildModel = (input: PlanInput): Model => {
       day.fixed = false;
       spent += 0.5;
       monthRoom[month] -= 0.5;
-    } else if (mark === 'wfh') {
+    } else if (mark === 'wfh' || required) {
       day.status = 'wfh';
-      slots[day.week] -= 1;
+      if (!required || input.requiredWfhCounts) slots[day.week] -= 1;
     } else {
       day.fixed = false;
       day.free = true;

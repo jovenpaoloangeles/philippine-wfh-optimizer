@@ -185,8 +185,33 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ config, today, onChange }) 
             <WeekdayPicker
               label={t('officeDays')}
               selected={config.officeDays}
-              onChange={officeDays => onChange({ officeDays })}
+              onChange={officeDays =>
+                onChange({ officeDays, requiredWfhDays: config.requiredWfhDays.filter(d => !officeDays.includes(d)) })
+              }
             />
+            <div className="space-y-2">
+              <WeekdayPicker
+                label={t('requiredWfhDays')}
+                selected={config.requiredWfhDays}
+                onChange={requiredWfhDays =>
+                  onChange({ requiredWfhDays, officeDays: config.officeDays.filter(d => !requiredWfhDays.includes(d)) })
+                }
+              />
+              {config.requiredWfhDays.length > 0 && (
+                <>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-primary"
+                      checked={config.requiredWfhCounts}
+                      onChange={e => onChange({ requiredWfhCounts: e.target.checked })}
+                    />
+                    {t('requiredWfhCounts')}
+                  </label>
+                  <p className="text-xs text-muted-foreground">{t('requiredWfhHint')}</p>
+                </>
+              )}
+            </div>
             <SliderField
               label={t('monthCap')}
               display={config.monthCap === null ? t('noLimit') : String(config.monthCap)}

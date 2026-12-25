@@ -24,7 +24,7 @@ import { DAY_STYLES, dayStyle, PINNED_STYLE } from './dayStyles';
 
 export type CalendarView = 'month' | 'plan';
 
-const MARKS: Mark[] = ['wfh', 'leave', 'half', 'holiday', 'office'];
+const MARKS: Mark[] = ['free', 'wfh', 'leave', 'half', 'holiday', 'office'];
 
 const useDayText = () => {
   const { t } = useLanguage();
@@ -39,10 +39,12 @@ const useDayText = () => {
 interface DayCellProps {
   day: PlanDay;
   today: boolean;
+  /** The company requires WFH on this weekday. */
+  requiredWfh: boolean;
   onMark: (iso: string, mark: Mark | null) => void;
 }
 
-const DayCell: React.FC<DayCellProps> = ({ day, today, onMark }) => {
+const DayCell: React.FC<DayCellProps> = ({ day, today, requiredWfh, onMark }) => {
   const { t, formatDate } = useLanguage();
   const text = useDayText()(day);
   const longDate = formatDate(day.date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -81,7 +83,7 @@ const DayCell: React.FC<DayCellProps> = ({ day, today, onMark }) => {
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={day.mark ?? ''} onValueChange={mark => onMark(day.iso, mark as Mark)}>
           {/* A day that is already off can only be turned into a day on site. */}
-          {MARKS.filter(m => m === 'office' || m === day.mark || !['rest', 'holiday'].includes(day.status) || day.mark === 'holiday').map(m => (
+          {MARKS.filter(m => m !== 'free' || requiredWfh || m === day.mark).filter(m => m === 'office' || m === day.mark || !['rest', 'holiday'].includes(day.status) || day.mark === 'holiday').map(m => (
             <DropdownMenuRadioItem key={m} value={m}>
               {t(`mark_${m}`)}
             </DropdownMenuRadioItem>
@@ -132,6 +134,7 @@ const Legend: React.FC = () => {
 interface PlanCalendarProps {
   plan: Plan;
   location: string;
+  requiredWfhDays: number[];
   today: Date;
   /** First day of the month on screen. */
   month: Date;
@@ -144,6 +147,7 @@ interface PlanCalendarProps {
 const PlanCalendar: React.FC<PlanCalendarProps> = ({
   plan,
   location,
+  requiredWfhDays,
   today,
   month,
   onMonthChange,
@@ -196,7 +200,17 @@ const PlanCalendar: React.FC<PlanCalendarProps> = ({
             {daysOf(month).map(date => {
               const iso = toIso(date);
               const day = planned.get(iso);
-              if (day) return <DayCell key={iso} day={day} today={iso === todayIso} onMark={onMark} />;
+              if (day) {
+                return (
+                  <DayCell
+                    key={iso}
+                    day={day}
+                    today={iso === todayIso}
+                    requiredWfh={requiredWfhDays.includes(date.getDay())}
+                    onMark={onMark}
+                  />
+                );
+              }
               const holiday = holidays.get(iso);
               return (
                 <div

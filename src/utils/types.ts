@@ -9,8 +9,11 @@ export interface Holiday {
   local?: boolean;
 }
 
-/** What the user has pinned on a specific date. A mark always beats the optimizer. */
-export type Mark = 'holiday' | 'wfh' | 'leave' | 'half' | 'office';
+/**
+ * What the user has pinned on a specific date. A mark always beats the optimizer.
+ * 'free' lifts required WFH from one date, so the optimizer decides again.
+ */
+export type Mark = 'holiday' | 'wfh' | 'leave' | 'half' | 'office' | 'free';
 
 export type Goal = 'longest' | 'long-weekends' | 'balanced';
 
@@ -30,6 +33,10 @@ export interface PlanInput {
   restDays: number[];
   /** Weekday numbers on which WFH is not allowed. Leave still is. */
   officeDays: number[];
+  /** Weekday numbers on which the company requires WFH. */
+  requiredWfhDays: number[];
+  /** Whether required WFH uses up the weekly allowance. */
+  requiredWfhCounts: boolean;
   holidays: Holiday[];
   /** Keyed by yyyy-MM-dd. */
   marks: Record<string, Mark>;

@@ -59,8 +59,10 @@ describe('saved and shared config', () => {
     goal: 'balanced',
     restDays: [5, 6],
     officeDays: [1],
+    requiredWfhDays: [5],
+    requiredWfhCounts: false,
     location: 'quezon-city',
-    marks: { '2027-02-01': 'leave', '2027-02-02': 'half', '2027-02-03': 'office', '2027-02-04': 'wfh', '2027-02-05': 'holiday' },
+    marks: { '2027-02-01': 'leave', '2027-02-02': 'half', '2027-02-03': 'office', '2027-02-04': 'wfh', '2027-02-05': 'holiday', '2027-02-12': 'free' },
   };
 
   it('survives a round trip', () => {

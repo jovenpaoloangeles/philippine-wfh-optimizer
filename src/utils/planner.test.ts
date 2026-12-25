@@ -15,6 +15,8 @@ const input = (overrides: Partial<PlanInput> = {}): PlanInput => {
     goal: 'longest',
     restDays: [0, 6],
     officeDays: [],
+    requiredWfhDays: [],
+    requiredWfhCounts: true,
     holidays: getHolidaysBetween(start, end),
     marks: {},
     ...overrides,
@@ -127,6 +129,20 @@ describe('createPlan', () => {
   it('never moves a day the user must be on site, even a holiday', () => {
     const plan = createPlan(input({ marks: { '2027-01-01': 'office', '2027-01-04': 'office' } }));
     expect(datesWith(plan, 'office')).toEqual(expect.arrayContaining(['2027-01-01', '2027-01-04']));
+  });
+
+  it('keeps required WFH days, inside or on top of the weekly limit', () => {
+    const start = new Date(2027, 0, 11); // Two plain work weeks without holidays.
+    const base = { start, end: new Date(2027, 0, 24), leaves: 0, requiredWfhDays: [5] };
+    const within = datesWith(createPlan(input(base)), 'wfh');
+    expect(within).toEqual(expect.arrayContaining(['2027-01-15', '2027-01-22']));
+    expect(within).toHaveLength(4);
+    expect(datesWith(createPlan(input({ ...base, requiredWfhCounts: false })), 'wfh')).toHaveLength(6);
+
+    const lifted = createPlan(input({ ...base, wfhPerWeek: 0, marks: { '2027-01-22': 'free' } }));
+    expect(datesWith(lifted, 'wfh')).toEqual(['2027-01-15']);
+    const onLeave = createPlan(input({ ...base, leaves: 1, marks: { '2027-01-15': 'leave' } }));
+    expect(datesWith(onLeave, 'leave')).toEqual(['2027-01-15']);
   });
 
   it('supports other rest days', () => {

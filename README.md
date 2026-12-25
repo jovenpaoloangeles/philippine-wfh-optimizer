@@ -21,7 +21,7 @@ WFH days reset every week, so they are always spent first. Leave credits cover w
 - Plans of 1 to 12 months from any start date, by month or as a whole
 - Best breaks around holidays, ranked by cost, that you can pin in one tap
 - Pin any date as WFH, leave, half-day leave, custom holiday or on site, with undo
-- Work rules: rest days, office days without WFH, a monthly leave limit, and Quezon City holidays
+- Work rules: rest days, office days without WFH, required WFH days, a monthly leave limit, and Quezon City holidays
 - Share links and calendar export (`.ics`)
 - English and Filipino, dark mode, and works offline
 - Plans are saved in your browser only

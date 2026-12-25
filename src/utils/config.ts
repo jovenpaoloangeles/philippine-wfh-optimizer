@@ -20,6 +20,8 @@ export interface PlannerConfig {
   goal: Goal;
   restDays: number[];
   officeDays: number[];
+  requiredWfhDays: number[];
+  requiredWfhCounts: boolean;
   location: string;
   marks: Record<string, Mark>;
 }
@@ -33,6 +35,8 @@ export const DEFAULT_CONFIG: PlannerConfig = {
   goal: 'longest',
   restDays: [0, 6],
   officeDays: [],
+  requiredWfhDays: [],
+  requiredWfhCounts: true,
   location: '',
   marks: {},
 };
@@ -44,6 +48,7 @@ const MARK_KEYS: Record<Mark, string> = {
   leave: 'l',
   half: 'x',
   office: 'o',
+  free: 'n',
 };
 
 export const isPlanDate = (iso: string): boolean =>
@@ -64,6 +69,8 @@ export const toPlanInput = (config: PlannerConfig, today: Date): PlanInput => {
     goal: config.goal,
     restDays: config.restDays,
     officeDays: config.officeDays,
+    requiredWfhDays: config.requiredWfhDays,
+    requiredWfhCounts: config.requiredWfhCounts,
     holidays: getHolidaysBetween(start, end, config.location),
     marks: config.marks,
   };
@@ -80,6 +87,8 @@ export const encodeConfig = (config: PlannerConfig): URLSearchParams => {
   if (config.start) params.set('start', config.start);
   if (config.monthCap !== null) params.set('cap', String(config.monthCap));
   if (config.officeDays.length) params.set('office', config.officeDays.join(''));
+  if (config.requiredWfhDays.length) params.set('req', config.requiredWfhDays.join(''));
+  if (!config.requiredWfhCounts) params.set('reqextra', '1');
   if (config.location) params.set('loc', config.location);
   for (const [mark, key] of Object.entries(MARK_KEYS)) {
     const dates = Object.keys(config.marks).filter(iso => config.marks[iso] === mark).sort();
@@ -130,6 +139,8 @@ export const decodeConfig = (params: URLSearchParams, today = new Date()): Plann
     goal: GOALS.includes(goal) ? goal : DEFAULT_CONFIG.goal,
     restDays: weekdays(params.get('rest')) ?? DEFAULT_CONFIG.restDays,
     officeDays: weekdays(params.get('office')) ?? [],
+    requiredWfhDays: weekdays(params.get('req')) ?? [],
+    requiredWfhCounts: params.get('reqextra') !== '1',
     location: isLocation(location) ? location : '',
     marks,
   };
