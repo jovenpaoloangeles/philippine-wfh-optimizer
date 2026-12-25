@@ -39,7 +39,7 @@ describe('holidays', () => {
   it('adds local holidays only for the chosen place', () => {
     const range = [new Date(2027, 0, 1), new Date(2027, 11, 31)] as const;
     expect(getHolidaysBetween(...range).some(h => h.local)).toBe(false);
-    expect(getHolidaysBetween(...range, 'pasig').filter(h => h.local).map(h => toIso(h.date))).toEqual(['2027-07-02']);
+    expect(getHolidaysBetween(...range, 'quezon-city').filter(h => h.local).map(h => toIso(h.date))).toEqual(['2027-08-19']);
   });
 
   it('describes every national holiday', () => {
@@ -59,7 +59,7 @@ describe('saved and shared config', () => {
     goal: 'balanced',
     restDays: [5, 6],
     officeDays: [1],
-    location: 'manila',
+    location: 'quezon-city',
     marks: { '2027-02-01': 'leave', '2027-02-02': 'half', '2027-02-03': 'office', '2027-02-04': 'wfh', '2027-02-05': 'holiday' },
   };
 

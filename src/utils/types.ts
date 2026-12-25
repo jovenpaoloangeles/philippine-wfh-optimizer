@@ -5,7 +5,7 @@ export interface Holiday {
   isSpecial: boolean;
   /** The date is an estimate that no proclamation has confirmed yet. */
   tentative?: boolean;
-  /** Set for holidays that apply to a single city or province. */
+  /** Set for holidays that apply to a single city. */
   local?: boolean;
 }
 

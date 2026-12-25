@@ -97,39 +97,14 @@ export const getPhilippineHolidays = (year: number): Holiday[] => {
   return list.sort((a, b) => a.date.getTime() - b.date.getTime());
 };
 
-interface LocalHoliday {
-  name: string;
-  month: number;
-  day: number;
-  /** Declared year by year instead of fixed by law, so it may not happen. */
-  yearly?: boolean;
-}
-
 export interface Location {
   id: string;
   name: string;
-  holidays: LocalHoliday[];
+  holidays: { name: string; month: number; day: number }[];
 }
 
-const QUEZON_DAY: LocalHoliday = { name: 'Quezon Day', month: 8, day: 19 }; // RA 6741
-const CEBU_PROVINCE: LocalHoliday = { name: 'Cebu Provincial Charter Day', month: 8, day: 6 }; // RA 8952
-
 export const LOCATIONS: Location[] = [
-  { id: 'aurora', name: 'Aurora', holidays: [QUEZON_DAY] },
-  { id: 'baguio', name: 'Baguio City', holidays: [{ name: 'Baguio Charter Day', month: 9, day: 1 }] }, // RA 6710
-  {
-    id: 'cebu-city',
-    name: 'Cebu City',
-    holidays: [{ name: 'Cebu City Charter Day', month: 2, day: 24 }, CEBU_PROVINCE], // RA 7287
-  },
-  { id: 'cebu', name: 'Cebu Province', holidays: [CEBU_PROVINCE] },
-  { id: 'davao', name: 'Davao City', holidays: [{ name: 'Araw ng Dabaw', month: 3, day: 16, yearly: true }] },
-  { id: 'iloilo', name: 'Iloilo City', holidays: [{ name: 'Iloilo City Charter Day', month: 8, day: 25, yearly: true }] },
-  { id: 'manila', name: 'Manila', holidays: [{ name: 'Araw ng Maynila', month: 6, day: 24, yearly: true }] },
-  { id: 'pasay', name: 'Pasay City', holidays: [{ name: 'Pasay Day', month: 12, day: 2, yearly: true }] },
-  { id: 'pasig', name: 'Pasig City', holidays: [{ name: 'Araw ng Pasig', month: 7, day: 2 }] }, // RA 12062
-  { id: 'quezon-city', name: 'Quezon City', holidays: [QUEZON_DAY] },
-  { id: 'quezon', name: 'Quezon Province', holidays: [QUEZON_DAY] },
+  { id: 'quezon-city', name: 'Quezon City', holidays: [{ name: 'Quezon City Day', month: 8, day: 19 }] }, // RA 6741
 ];
 
 export const isLocation = (id: string): boolean => LOCATIONS.some(l => l.id === id);
@@ -140,9 +115,8 @@ export const getHolidaysBetween = (start: Date, end: Date, location = ''): Holid
   const result: Holiday[] = [];
   for (let year = start.getFullYear(); year <= end.getFullYear(); year++) {
     // National holidays go last so they win when both fall on the same day.
-    for (const { name, month, day, yearly } of local) {
-      const holiday: Holiday = { name, date: new Date(year, month - 1, day), isSpecial: true, local: true };
-      result.push(yearly ? { ...holiday, tentative: true } : holiday);
+    for (const { name, month, day } of local) {
+      result.push({ name, date: new Date(year, month - 1, day), isSpecial: true, local: true });
     }
     result.push(...getPhilippineHolidays(year));
   }
