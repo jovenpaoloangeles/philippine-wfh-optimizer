@@ -1,179 +1,78 @@
-import { format } from 'date-fns';
-import type { Holiday, OptimizedPlan, MultiMonthOptimizedPlan } from './types';
+import { addDays, format } from 'date-fns';
+import type { Plan, PlanDay } from './types';
 
-const formatDateForICS = (date: Date): string => {
-  return format(date, 'yyyyMMdd') + 'T090000Z';
+const escapeText = (text: string): string =>
+  text.replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/;/g, '\\;').replace(/\n/g, '\\n');
+
+const describe = (day: PlanDay): { kind: string; summary: string; description: string } | null => {
+  switch (day.status) {
+    case 'holiday':
+      return {
+        kind: 'holiday',
+        summary: day.holiday?.name ?? 'Custom holiday',
+        description: !day.holiday
+          ? 'Added by you'
+          : `${day.holiday.isSpecial ? 'Special non-working day' : 'Regular holiday'}${day.holiday.tentative ? ' (tentative date)' : ''}`,
+      };
+    case 'leave':
+      return { kind: 'leave', summary: 'Leave', description: 'Planned leave day' };
+    case 'wfh':
+      return { kind: 'wfh', summary: 'Work from home', description: 'Planned WFH day' };
+    case 'office':
+      return day.mark === 'half'
+        ? { kind: 'half', summary: 'Half-day leave', description: 'Planned half-day leave' }
+        : null;
+    default:
+      return null;
+  }
 };
 
-const escapeICS = (text: string): string => {
-  return text.replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/;/g, '\\;').replace(/\n/g, '\\n');
-};
-
-export const generateICS = (
-  holidays: Holiday[],
-  plan: OptimizedPlan | null,
-  month: number,
-  year: number
-): string => {
-  const monthName = format(new Date(year, month, 1), 'MMMM yyyy');
-
-  const icsContent = [
+/** Builds an iCalendar file of all-day events. */
+export const generateICS = (days: PlanDay[], name: string, now = new Date()): string => {
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Philippine Holiday Optimizer//Holiday Calendar//EN',
+    'PRODID:-//Philippine WFH Optimizer//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:Philippine Holidays - ${monthName}`,
-    `X-WR-CALDESC:Optimized schedule for ${monthName}`
+    `X-WR-CALNAME:${escapeText(name)}`,
   ];
-
-  holidays.forEach(holiday => {
-    icsContent.push(
+  for (const day of days) {
+    const event = describe(day);
+    if (!event) continue;
+    lines.push(
       'BEGIN:VEVENT',
-      `UID:holiday-${holiday.date.getTime()}@ph-holiday-optimizer`,
-      `DTSTART:${formatDateForICS(holiday.date)}`,
-      `DTEND:${formatDateForICS(holiday.date)}`,
-      'SUMMARY:' + escapeICS(holiday.name),
-      `DESCRIPTION:${holiday.isSpecial ? 'Special Non-working Holiday' : 'Regular Holiday'}`,
-      'STATUS:CONFIRMED',
+      `UID:${event.kind}-${day.iso}@ph-wfh-optimizer`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${format(day.date, 'yyyyMMdd')}`,
+      `DTEND;VALUE=DATE:${format(addDays(day.date, 1), 'yyyyMMdd')}`,
+      `SUMMARY:${escapeText(event.summary)}`,
+      `DESCRIPTION:${escapeText(event.description)}`,
       'TRANSP:TRANSPARENT',
       'END:VEVENT'
     );
-  });
-
-  if (plan && plan.leaveDates) {
-    plan.leaveDates.forEach(date => {
-      icsContent.push(
-        'BEGIN:VEVENT',
-        `UID:leave-${date.getTime()}@ph-holiday-optimizer`,
-        `DTSTART:${formatDateForICS(date)}`,
-        `DTEND:${formatDateForICS(date)}`,
-        'SUMMARY:Leave Day',
-        'DESCRIPTION:Recommended leave day for extended weekend',
-        'STATUS:CONFIRMED',
-        'TRANSP:TRANSPARENT',
-        'END:VEVENT'
-      );
-    });
   }
-
-  if (plan && plan.wfhDates) {
-    plan.wfhDates.forEach(date => {
-      icsContent.push(
-        'BEGIN:VEVENT',
-        `UID:wfh-${date.getTime()}@ph-holiday-optimizer`,
-        `DTSTART:${formatDateForICS(date)}`,
-        `DTEND:${formatDateForICS(date)}`,
-        'SUMMARY:Work From Home',
-        'DESCRIPTION:Recommended WFH day',
-        'STATUS:CONFIRMED',
-        'TRANSP:TRANSPARENT',
-        'END:VEVENT'
-      );
-    });
-  }
-
-  icsContent.push('END:VCALENDAR');
-  return icsContent.join('\r\n');
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
 };
 
-export const generateICSForPeriod = (
-  holidays: Holiday[],
-  plan: MultiMonthOptimizedPlan | null
-): string => {
-  const startDate = plan?.startDate ?? new Date();
-  const endDate = plan?.endDate ?? new Date();
-  const periodName = `${format(startDate, 'MMM d')} - ${format(endDate, 'MMM d yyyy')}`;
-
-  const icsContent = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Philippine Holiday Optimizer//Holiday Calendar//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    `X-WR-CALNAME:Philippine Holidays - Optimized Plan`,
-    `X-WR-CALDESC:Optimized schedule for ${periodName}`
-  ];
-
-  // Add holidays within the optimization period
-  holidays.forEach(holiday => {
-    if (plan && (holiday.date < plan.startDate || holiday.date > plan.endDate)) return;
-    icsContent.push(
-      'BEGIN:VEVENT',
-      `UID:holiday-${holiday.date.getTime()}@ph-holiday-optimizer`,
-      `DTSTART:${formatDateForICS(holiday.date)}`,
-      `DTEND:${formatDateForICS(holiday.date)}`,
-      'SUMMARY:' + escapeICS(holiday.name),
-      `DESCRIPTION:${holiday.isSpecial ? 'Special Non-working Holiday' : 'Regular Holiday'}`,
-      'STATUS:CONFIRMED',
-      'TRANSP:TRANSPARENT',
-      'END:VEVENT'
-    );
-  });
-
-  if (plan) {
-    plan.leaveDates.forEach(date => {
-      icsContent.push(
-        'BEGIN:VEVENT',
-        `UID:leave-${date.getTime()}@ph-holiday-optimizer`,
-        `DTSTART:${formatDateForICS(date)}`,
-        `DTEND:${formatDateForICS(date)}`,
-        'SUMMARY:Leave Day',
-        'DESCRIPTION:Recommended leave day for extended weekend',
-        'STATUS:CONFIRMED',
-        'TRANSP:TRANSPARENT',
-        'END:VEVENT'
-      );
-    });
-
-    plan.wfhDates.forEach(date => {
-      icsContent.push(
-        'BEGIN:VEVENT',
-        `UID:wfh-${date.getTime()}@ph-holiday-optimizer`,
-        `DTSTART:${formatDateForICS(date)}`,
-        `DTEND:${formatDateForICS(date)}`,
-        'SUMMARY:Work From Home',
-        'DESCRIPTION:Recommended WFH day',
-        'STATUS:CONFIRMED',
-        'TRANSP:TRANSPARENT',
-        'END:VEVENT'
-      );
-    });
-  }
-
-  icsContent.push('END:VCALENDAR');
-  return icsContent.join('\r\n');
-};
-
-export const downloadICS = (icsContent: string, filename: string) => {
-  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
+const download = (content: string, filename: string) => {
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  link.remove();
   URL.revokeObjectURL(url);
 };
 
-export const exportToCalendar = (
-  holidays: Holiday[],
-  plan: OptimizedPlan | null,
-  month: number,
-  year: number
-) => {
-  const icsContent = generateICS(holidays, plan, month, year);
-  const monthName = format(new Date(year, month, 1), 'yyyy-MM');
-  const filename = `philippine-holidays-${monthName}.ics`;
-  downloadICS(icsContent, filename);
+export const exportMonth = (plan: Plan, year: number, month: number) => {
+  const days = plan.days.filter(d => d.date.getFullYear() === year && d.date.getMonth() === month);
+  const label = format(new Date(year, month, 1), 'yyyy-MM');
+  download(generateICS(days, `WFH and leave plan ${label}`), `wfh-plan-${label}.ics`);
 };
 
-export const exportToCalendarForPeriod = (
-  holidays: Holiday[],
-  plan: MultiMonthOptimizedPlan | null
-) => {
-  const icsContent = generateICSForPeriod(holidays, plan);
-  const filename = 'philippine-holidays-optimized-plan.ics';
-  downloadICS(icsContent, filename);
-};
+export const exportPlan = (plan: Plan) =>
+  download(generateICS(plan.days, 'WFH and leave plan'), 'wfh-plan.ics');

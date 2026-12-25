@@ -1,196 +1,93 @@
-
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Calendar, Download, Share2, Check } from "lucide-react";
-import { exportToCalendar, exportToCalendarForPeriod, copyShareableURL } from '../utils/holidayUtils';
-import type { Holiday, MultiMonthOptimizedPlan } from '../utils/types';
-import { toast } from "sonner";
+import React from 'react';
+import { Calendar, Download, Share2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { exportMonth, exportPlan } from '@/utils/calendarExport';
+import { shareUrl, type PlannerConfig } from '@/utils/config';
+import { toIso } from '@/utils/planner';
+import type { Plan } from '@/utils/types';
 
 interface ResultsPanelProps {
-  plan: OptimizedPlan | null;
-  fullPlan: MultiMonthOptimizedPlan | null;
-  selectedMonth: string;
-  holidays: Holiday[];
-  customHolidays: Date[];
-  month: number;
-  year: number;
-  maxWfhPerWeek: number;
-  totalLeaves: number;
-  optimizationMonths: number;
+  plan: Plan;
+  config: PlannerConfig;
+  month: Date;
+  today: Date;
 }
 
-const ResultsPanel: React.FC<ResultsPanelProps> = ({ plan, fullPlan, selectedMonth, holidays, customHolidays, month, year, maxWfhPerWeek, totalLeaves, optimizationMonths }) => {
-  const [copied, setCopied] = useState(false);
+const ResultsPanel: React.FC<ResultsPanelProps> = ({ plan, config, month, today }) => {
+  const { t, formatDate } = useLanguage();
+  const leaves = plan.days.filter(d => d.status === 'leave' || (d.mark === 'half' && d.status === 'office'));
+  const monthInPlan = plan.days.some(d => d.iso.startsWith(toIso(month).slice(0, 7)));
 
-  const handleShare = async () => {
-    const success = await copyShareableURL(maxWfhPerWeek, totalLeaves, month, year);
-    if (success) {
-      setCopied(true);
-      toast.success("Link copied to clipboard!");
-      setTimeout(() => setCopied(false), 2000);
-    } else {
-      toast.error("Failed to copy link");
+  const share = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl(config, today));
+      toast.success(t('copied'));
+    } catch {
+      toast.error(t('copyFailed'));
     }
   };
 
-  if (!plan) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Optimization Results</CardTitle>
-          <CardDescription>
-            Adjust your preferences and click "Optimize My Schedule" to see recommendations
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-center py-8 text-muted-foreground">
-          No optimization results yet
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const monthDaysOff = plan.totalDaysOff.reduce((sum, period) => sum + period.length, 0);
-  const periodLongestStreak = fullPlan?.longestStreak ?? plan.longestStreak;
-  const periodTotalDaysOff = fullPlan?.totalDaysOff.reduce((sum, period) => sum + period.length, 0) ?? monthDaysOff;
-
-  const calculateDaysWorkedOnSite = () => {
-    const startOfMonth = new Date(plan.year, plan.month, 1);
-    const endOfMonth = new Date(plan.year, plan.month + 1, 0);
-
-    let totalWeekdays = 0;
-    for (let d = new Date(startOfMonth); d <= endOfMonth; d.setDate(d.getDate() + 1)) {
-      const dayOfWeek = d.getDay();
-      if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-        totalWeekdays++;
-      }
-    }
-
-    let holidayWeekdays = 0;
-
-    holidays.forEach(holiday => {
-      if (holiday.date.getMonth() === plan.month && holiday.date.getFullYear() === plan.year) {
-        const dayOfWeek = holiday.date.getDay();
-        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-          holidayWeekdays++;
-        }
-      }
-    });
-
-    customHolidays.forEach(customHoliday => {
-      if (customHoliday.getMonth() === plan.month && customHoliday.getFullYear() === plan.year) {
-        const dayOfWeek = customHoliday.getDay();
-        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-          holidayWeekdays++;
-        }
-      }
-    });
-
-    const leaveDays = plan.leaveDates.length;
-    const wfhDays = plan.wfhDates.length;
-
-    return Math.max(0, totalWeekdays - holidayWeekdays - leaveDays - wfhDays);
-  };
+  const stats = [
+    [t('longestBreak'), plan.longestBreak, t('longestBreakHint', { n: plan.longestFullyOff })],
+    [t('outOfOffice'), plan.outOfOffice, t('outOfOfficeHint', { n: plan.days.length })],
+    [t('onSite'), plan.onSite, t('onSiteHint', { n: plan.wfhUsed })],
+    [t('leavesUsed'), plan.leavesUsed, t('leavesLeft', { n: Math.max(0, plan.leavesRemaining) })],
+  ];
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Optimization Results for {selectedMonth}</CardTitle>
-        <CardDescription>
-          Here's your optimized schedule to maximize time off
-        </CardDescription>
+        <CardTitle className="text-xl">{t('results')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex justify-end gap-2">
-          <Button
-            onClick={handleShare}
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-2"
-          >
-            {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
-            {copied ? 'Copied!' : 'Share'}
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {stats.map(([label, value, hint]) => (
+            <div key={label} className="flex flex-col rounded-lg bg-muted p-3 text-center">
+              <dt className="order-2 text-sm">{label}</dt>
+              <dd className="order-1 text-3xl font-bold text-primary">{value}</dd>
+              <dd className="order-3 text-xs text-muted-foreground">{hint}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {plan.leavesRemaining < 0 && (
+          <p role="alert" className="text-sm text-destructive">
+            {t('overCredits', { used: plan.leavesUsed, total: config.leaves })}
+          </p>
+        )}
+
+        <div className="text-sm">
+          <h3 className="font-medium">{t('leaveDates')}</h3>
+          <p className="text-muted-foreground">
+            {leaves
+              .map(
+                d =>
+                  formatDate(d.date, { weekday: 'short', month: 'short', day: 'numeric' }) +
+                  (d.status === 'office' ? ` (${t('status_half')})` : '')
+              )
+              .join('; ') || t('none')}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={share} size="sm">
+            <Share2 className="h-4 w-4" />
+            {t('share')}
           </Button>
-          <Button
-            onClick={() => exportToCalendar(holidays, plan, month, year)}
-            variant="outline"
-            size="sm"
-            className="flex items-center gap-2"
-          >
-            <Calendar className="h-4 w-4" />
-            Export This Month
+          <Button onClick={() => exportPlan(plan)} variant="outline" size="sm">
             <Download className="h-4 w-4" />
+            {t('exportPlan')}
           </Button>
-          {fullPlan && (
-            <Button
-              onClick={() => exportToCalendarForPeriod(holidays, fullPlan)}
-              variant="outline"
-              size="sm"
-              className="flex items-center gap-2"
-            >
-              <Download className="h-4 w-4" />
-              Export Full Plan
+          {monthInPlan && (
+            <Button onClick={() => exportMonth(plan, month.getFullYear(), month.getMonth())} variant="outline" size="sm">
+              <Calendar className="h-4 w-4" />
+              {t('exportMonth', { month: formatDate(month, { month: 'long' }) })}
             </Button>
           )}
         </div>
-
-        <div className="grid grid-cols-3 gap-4">
-          <div className="bg-muted rounded-lg p-4 text-center">
-            <div className="text-4xl font-bold text-primary">
-              {plan.longestStreak}
-            </div>
-            <div className="text-sm text-muted-foreground mt-1">
-              Max Consecutive Days Off
-            </div>
-            <div className="text-xs text-muted-foreground">This month</div>
-          </div>
-
-          <div className="bg-muted rounded-lg p-4 text-center">
-            <div className="text-4xl font-bold text-secondary">
-              {monthDaysOff}
-            </div>
-            <div className="text-sm text-muted-foreground mt-1">
-              Total Days Off
-            </div>
-            <div className="text-xs text-muted-foreground">This month</div>
-          </div>
-
-          <div className="bg-muted rounded-lg p-4 text-center">
-            <div className="text-4xl font-bold text-green-600">
-              {calculateDaysWorkedOnSite()}
-            </div>
-            <div className="text-sm text-muted-foreground mt-1">
-              Days Worked On Site
-            </div>
-            <div className="text-xs text-muted-foreground">This month</div>
-          </div>
-        </div>
-
-        {fullPlan && (
-          <div className="mt-2 rounded-lg border p-4">
-            <h4 className="text-sm font-medium mb-3">
-              Across {optimizationMonths}-month optimization period
-            </h4>
-            <div className="grid grid-cols-4 gap-3">
-              <div className="text-center">
-                <div className="text-2xl font-bold text-primary">{periodLongestStreak}</div>
-                <div className="text-xs text-muted-foreground">Longest Streak</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-secondary">{periodTotalDaysOff}</div>
-                <div className="text-xs text-muted-foreground">Total Days Off</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-blue-600">{fullPlan.leavesUsed}</div>
-                <div className="text-xs text-muted-foreground">Leaves Used</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl font-bold text-orange-600">{fullPlan.leavesRemaining}</div>
-                <div className="text-xs text-muted-foreground">Leaves Remaining</div>
-              </div>
-            </div>
-          </div>
-        )}
       </CardContent>
     </Card>
   );

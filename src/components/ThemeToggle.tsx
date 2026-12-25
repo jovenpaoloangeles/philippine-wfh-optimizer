@@ -1,10 +1,12 @@
 import React from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme } from '@/contexts/ThemeContext';
 
 const ThemeToggle: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
 
   return (
     <Button
@@ -12,7 +14,7 @@ const ThemeToggle: React.FC = () => {
       size="icon"
       onClick={toggleTheme}
       className="h-9 w-9"
-      aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+      aria-label={t(theme === 'light' ? 'toDark' : 'toLight')}
     >
       {theme === 'light' ? (
         <Moon className="h-4 w-4" />

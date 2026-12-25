@@ -1,40 +1,46 @@
-# .github/workflows/deploy.yml
-name: Deploy philippine-wfh-optimizer to GitHub Pages
+name: Check and deploy
 
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch:      # Allow manual trigger
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-deploy:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  deploy:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 22
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Install Terser (required for minification)
-        run: npm install terser --save-dev
-
-      - name: Build
-        run: npm run build
-
-      - name: Create .nojekyll file
-        run: touch ./dist/.nojekyll
-
-      - name: Deploy
+          name: dist
+          path: dist
+      - run: touch dist/.nojekyll
+      - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

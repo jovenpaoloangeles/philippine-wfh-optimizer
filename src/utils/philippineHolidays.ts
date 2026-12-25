@@ -1,12 +1,35 @@
-import { Holiday } from './types';
+import type { Holiday } from './types';
 
-/**
- * Calculate Easter Sunday and related holidays for a given year
- * Uses the Anonymous Gregorian algorithm
- * @param year The year to calculate Easter for
- * @returns Object with Easter-related dates
+/*
+ * Sources
+ *   2025: Proclamations 727 (list), 839 (Eid'l Fitr), 878 (elections), 911 (Eid'l Adha)
+ *   2026: Proclamations 1006 (list), 1189 (Eid'l Fitr), 1264 (Eid'l Adha)
+ *   2027: Proclamation 1427 (list); the Eid dates are proclaimed separately
+ *
+ * EDSA People Power Anniversary (Feb 25) is a special WORKING day in all three
+ * years, so it is deliberately not listed.
  */
-const calculateEasterHolidays = (year: number) => {
+
+/** Years whose holiday list has been proclaimed. Later years are estimates. */
+const PROCLAIMED_YEARS = [2025, 2026, 2027];
+
+export const isEstimatedYear = (year: number): boolean => !PROCLAIMED_YEARS.includes(year);
+
+/** [month, day] by year. */
+const CHINESE_NEW_YEAR: Record<number, [number, number]> = {
+  2025: [1, 29], 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23],
+};
+const EIDL_FITR: Record<number, [number, number]> = {
+  2025: [4, 1], 2026: [3, 20], 2027: [3, 9], 2028: [2, 26], 2029: [2, 14], 2030: [2, 4], 2031: [1, 24],
+};
+const EIDL_ADHA: Record<number, [number, number]> = {
+  2025: [6, 6], 2026: [5, 27], 2027: [5, 16], 2028: [5, 5], 2029: [4, 24], 2030: [4, 13], 2031: [4, 2],
+};
+/** Years whose Eid dates have been proclaimed. */
+const PROCLAIMED_EID = [2025, 2026];
+
+/** Easter Sunday, by the anonymous Gregorian algorithm. */
+const easterSunday = (year: number): Date => {
   const a = year % 19;
   const b = Math.floor(year / 100);
   const c = year % 100;
@@ -19,95 +42,109 @@ const calculateEasterHolidays = (year: number) => {
   const k = c % 4;
   const l = (32 + 2 * e + 2 * i - h - k) % 7;
   const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31);
-  const day = ((h + l - 7 * m + 114) % 31) + 1;
-  
-  const easter = new Date(year, month - 1, day);
-  const maundyThursday = new Date(easter);
-  maundyThursday.setDate(easter.getDate() - 3);
-  const goodFriday = new Date(easter);
-  goodFriday.setDate(easter.getDate() - 2);
-  const blackSaturday = new Date(easter);
-  blackSaturday.setDate(easter.getDate() - 1);
-  
-  return { maundyThursday, goodFriday, blackSaturday };
+  const n = h + l - 7 * m + 114;
+  return new Date(year, Math.floor(n / 31) - 1, (n % 31) + 1);
 };
 
-/**
- * Get National Heroes Day (last Monday of August)
- * @param year The year to calculate for
- * @returns Date of National Heroes Day
- */
-const getNationalHeroesDay = (year: number): Date => {
-  const lastDayOfAugust = new Date(year, 7, 31);
-  const dayOfWeek = lastDayOfAugust.getDay();
-  const mondayOffset = dayOfWeek === 1 ? 0 : (dayOfWeek === 0 ? -6 : 1 - dayOfWeek);
-  return new Date(year, 7, 31 + mondayOffset);
+const lastMondayOfAugust = (year: number): Date => {
+  const last = new Date(year, 7, 31);
+  return new Date(year, 7, 31 - ((last.getDay() + 6) % 7));
 };
 
-/**
- * Get Philippine holidays for a specific year
- * @param year The year to get holidays for (defaults to current year)
- * @returns Array of Holiday objects with date, name, and special status
- */
-export const getPhilippineHolidays = (year: number = new Date().getFullYear()): Holiday[] => {
-  // For now, we have complete data for 2025 and 2026
-  // For other years, we'll use the 2026 data as a template
-  const is2025 = year === 2025;
-  
-  if (is2025) {
-    return [
-      // 2025 Holidays (existing data)
-      { date: new Date(2025, 0, 1), name: "New Year's Day", isSpecial: false },
-      { date: new Date(2025, 3, 9), name: "Araw ng Kagitingan", isSpecial: false },
-      { date: new Date(2025, 3, 17), name: "Maundy Thursday", isSpecial: false },
-      { date: new Date(2025, 3, 18), name: "Good Friday", isSpecial: false },
-      { date: new Date(2025, 4, 1), name: "Labor Day", isSpecial: false },
-      { date: new Date(2025, 5, 12), name: "Independence Day", isSpecial: false },
-      { date: new Date(2025, 7, 25), name: "National Heroes Day", isSpecial: false },
-      { date: new Date(2025, 10, 30), name: "Bonifacio Day", isSpecial: false },
-      { date: new Date(2025, 11, 25), name: "Christmas Day", isSpecial: false },
-      { date: new Date(2025, 11, 30), name: "Rizal Day", isSpecial: false },
-      { date: new Date(2025, 1, 9), name: "Chinese New Year", isSpecial: true },
-      { date: new Date(2025, 1, 25), name: "People Power Anniversary", isSpecial: true },
-      { date: new Date(2025, 3, 19), name: "Black Saturday", isSpecial: true },
-      { date: new Date(2025, 7, 21), name: "Ninoy Aquino Day", isSpecial: true },
-      { date: new Date(2025, 10, 1), name: "All Saints' Day", isSpecial: true },
-      { date: new Date(2025, 10, 2), name: "All Souls' Day", isSpecial: true },
-      { date: new Date(2025, 11, 8), name: "Feast of the Immaculate Conception of Mary", isSpecial: true },
-      { date: new Date(2025, 11, 24), name: "Christmas Eve", isSpecial: true },
-      { date: new Date(2025, 11, 31), name: "New Year's Eve", isSpecial: true },
-    ];
-  }
-  
-  // 2026+ Holidays based on Proclamation No. 1006
-  const easterHolidays = calculateEasterHolidays(year);
-  const nationalHeroesDay = getNationalHeroesDay(year);
-  
-  return [
-    // Regular Holidays
-    { date: new Date(year, 0, 1), name: "New Year's Day", isSpecial: false },
-    { date: easterHolidays.maundyThursday, name: "Maundy Thursday", isSpecial: false },
-    { date: easterHolidays.goodFriday, name: "Good Friday", isSpecial: false },
-    { date: new Date(year, 1, 17), name: "Chinese New Year", isSpecial: true },
-    { date: new Date(year, 1, 25), name: "EDSA People Power Revolution Anniversary", isSpecial: false },
-    { date: new Date(year, 3, 9), name: "Araw ng Kagitingan", isSpecial: false },
-    { date: new Date(year, 4, 1), name: "Labor Day", isSpecial: false },
-    { date: new Date(year, 5, 12), name: "Independence Day", isSpecial: false },
-    { date: nationalHeroesDay, name: "National Heroes Day", isSpecial: false },
-    { date: new Date(year, 10, 30), name: "Bonifacio Day", isSpecial: false },
-    { date: new Date(year, 11, 25), name: "Christmas Day", isSpecial: false },
-    { date: new Date(year, 11, 30), name: "Rizal Day", isSpecial: false },
-    
-    // Special Non-working Days
-    { date: new Date(year, 7, 21), name: "Ninoy Aquino Day", isSpecial: true },
-    { date: new Date(year, 10, 1), name: "All Saints' Day", isSpecial: true },
-    { date: new Date(year, 11, 8), name: "Feast of the Immaculate Conception of Mary", isSpecial: true },
-    { date: new Date(year, 11, 31), name: "New Year's Eve", isSpecial: true },
-    
-    // Additional Special Non-working Days
-    { date: easterHolidays.blackSaturday, name: "Black Saturday", isSpecial: true },
-    { date: new Date(year, 10, 2), name: "All Souls' Day", isSpecial: true },
-    { date: new Date(year, 11, 24), name: "Christmas Eve", isSpecial: true },
+export const getPhilippineHolidays = (year: number): Holiday[] => {
+  const estimated = isEstimatedYear(year);
+  const easter = easterSunday(year);
+  const beforeEaster = (days: number) => new Date(year, easter.getMonth(), easter.getDate() - days);
+
+  const make = (isSpecial: boolean, tentative = estimated) => (name: string, date: Date): Holiday =>
+    tentative ? { name, date, isSpecial, tentative } : { name, date, isSpecial };
+  const on = (month: number, day: number) => new Date(year, month - 1, day);
+
+  // Regular holidays and the yearly special days are set by law; only the
+  // additional ones and the movable ones depend on each year's proclamation.
+  const regular = make(false, false);
+  const special = make(true, false);
+  const additional = make(true);
+  const eid = make(false, !PROCLAIMED_EID.includes(year));
+
+  const list = [
+    regular("New Year's Day", on(1, 1)),
+    regular('Maundy Thursday', beforeEaster(3)),
+    regular('Good Friday', beforeEaster(2)),
+    regular('Araw ng Kagitingan', on(4, 9)),
+    regular('Labor Day', on(5, 1)),
+    regular('Independence Day', on(6, 12)),
+    regular('National Heroes Day', lastMondayOfAugust(year)),
+    regular('Bonifacio Day', on(11, 30)),
+    regular('Christmas Day', on(12, 25)),
+    regular('Rizal Day', on(12, 30)),
+    special('Ninoy Aquino Day', on(8, 21)),
+    special("All Saints' Day", on(11, 1)),
+    special('Feast of the Immaculate Conception of Mary', on(12, 8)),
+    special("New Year's Eve", on(12, 31)),
+    additional('Black Saturday', beforeEaster(1)),
+    additional('Christmas Eve', on(12, 24)),
   ];
+  if (CHINESE_NEW_YEAR[year]) list.push(additional('Chinese New Year', on(...CHINESE_NEW_YEAR[year])));
+  if (EIDL_FITR[year]) list.push(eid("Eid'l Fitr", on(...EIDL_FITR[year])));
+  if (EIDL_ADHA[year]) list.push(eid("Eid'l Adha", on(...EIDL_ADHA[year])));
+
+  if (year === 2025) {
+    list.push(special('Election Day', on(5, 12)), special("All Saints' Day Eve", on(10, 31)));
+  } else {
+    list.push(additional("All Souls' Day", on(11, 2)));
+  }
+  return list.sort((a, b) => a.date.getTime() - b.date.getTime());
+};
+
+interface LocalHoliday {
+  name: string;
+  month: number;
+  day: number;
+  /** Declared year by year instead of fixed by law, so it may not happen. */
+  yearly?: boolean;
+}
+
+export interface Location {
+  id: string;
+  name: string;
+  holidays: LocalHoliday[];
+}
+
+const QUEZON_DAY: LocalHoliday = { name: 'Quezon Day', month: 8, day: 19 }; // RA 6741
+const CEBU_PROVINCE: LocalHoliday = { name: 'Cebu Provincial Charter Day', month: 8, day: 6 }; // RA 8952
+
+export const LOCATIONS: Location[] = [
+  { id: 'aurora', name: 'Aurora', holidays: [QUEZON_DAY] },
+  { id: 'baguio', name: 'Baguio City', holidays: [{ name: 'Baguio Charter Day', month: 9, day: 1 }] }, // RA 6710
+  {
+    id: 'cebu-city',
+    name: 'Cebu City',
+    holidays: [{ name: 'Cebu City Charter Day', month: 2, day: 24 }, CEBU_PROVINCE], // RA 7287
+  },
+  { id: 'cebu', name: 'Cebu Province', holidays: [CEBU_PROVINCE] },
+  { id: 'davao', name: 'Davao City', holidays: [{ name: 'Araw ng Dabaw', month: 3, day: 16, yearly: true }] },
+  { id: 'iloilo', name: 'Iloilo City', holidays: [{ name: 'Iloilo City Charter Day', month: 8, day: 25, yearly: true }] },
+  { id: 'manila', name: 'Manila', holidays: [{ name: 'Araw ng Maynila', month: 6, day: 24, yearly: true }] },
+  { id: 'pasay', name: 'Pasay City', holidays: [{ name: 'Pasay Day', month: 12, day: 2, yearly: true }] },
+  { id: 'pasig', name: 'Pasig City', holidays: [{ name: 'Araw ng Pasig', month: 7, day: 2 }] }, // RA 12062
+  { id: 'quezon-city', name: 'Quezon City', holidays: [QUEZON_DAY] },
+  { id: 'quezon', name: 'Quezon Province', holidays: [QUEZON_DAY] },
+];
+
+export const isLocation = (id: string): boolean => LOCATIONS.some(l => l.id === id);
+
+/** National holidays plus those of one location, for every year the range touches. */
+export const getHolidaysBetween = (start: Date, end: Date, location = ''): Holiday[] => {
+  const local = LOCATIONS.find(l => l.id === location)?.holidays ?? [];
+  const result: Holiday[] = [];
+  for (let year = start.getFullYear(); year <= end.getFullYear(); year++) {
+    // National holidays go last so they win when both fall on the same day.
+    for (const { name, month, day, yearly } of local) {
+      const holiday: Holiday = { name, date: new Date(year, month - 1, day), isSpecial: true, local: true };
+      result.push(yearly ? { ...holiday, tentative: true } : holiday);
+    }
+    result.push(...getPhilippineHolidays(year));
+  }
+  return result.filter(h => h.date >= start && h.date <= end);
 };

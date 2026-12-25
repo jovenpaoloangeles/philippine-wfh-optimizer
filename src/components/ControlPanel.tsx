@@ -1,305 +1,202 @@
+import React from 'react';
+import { ChevronDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
+import { useLanguage } from '@/contexts/LanguageContext';
+import {
+  isStartDate,
+  MAX_LEAVES,
+  MAX_MONTHS,
+  MAX_START,
+  MAX_WFH_PER_WEEK,
+  MIN_START,
+  type PlannerConfig,
+} from '@/utils/config';
+import { LOCATIONS } from '@/utils/philippineHolidays';
+import { toIso } from '@/utils/planner';
+import type { Goal } from '@/utils/types';
 
-import React, { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+const GOALS: Goal[] = ['longest', 'long-weekends', 'balanced'];
+const NO_LOCATION = 'none';
 
-export const MAX_LEAVES = 30;
-export const MAX_WFH_PER_WEEK = 5;
-export const MAX_OPTIMIZATION_MONTHS = 12;
-
-interface ControlPanelProps {
-  maxWfhPerWeek: number;
-  setMaxWfhPerWeek: (value: number) => void;
-  totalLeaves: number;
-  setTotalLeaves: (value: number) => void;
-  selectedMonth: number;
-  setSelectedMonth: (month: number) => void;
-  selectedYear: number;
-  setSelectedYear: (year: number) => void;
-  optimizationMonths: number;
-  setOptimizationMonths: (months: number) => void;
-  maxLeavesPerMonth: number;
-  setMaxLeavesPerMonth: (value: number) => void;
-  strategy: "A" | "B";
-  setStrategy: (strategy: "A" | "B") => void;
-  onOptimize: () => void;
+interface SliderFieldProps {
+  label: string;
+  display: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number) => void;
 }
 
-const ControlPanel: React.FC<ControlPanelProps> = ({
-  maxWfhPerWeek,
-  setMaxWfhPerWeek,
-  totalLeaves,
-  setTotalLeaves,
-  selectedMonth,
-  setSelectedMonth,
-  selectedYear,
-  setSelectedYear,
-  optimizationMonths,
-  setOptimizationMonths,
-  maxLeavesPerMonth,
-  setMaxLeavesPerMonth,
-  strategy,
-  setStrategy,
-  onOptimize
-}) => {
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [isOptimizing, setIsOptimizing] = useState(false);
+const SliderField: React.FC<SliderFieldProps> = ({ label, display, value, min, max, step = 1, onChange }) => (
+  <div className="space-y-3">
+    <div className="flex items-center justify-between gap-2 text-sm font-medium">
+      <span>{label}</span>
+      <span className="text-primary">{display}</span>
+    </div>
+    <Slider aria-label={label} min={min} max={max} step={step} value={[value]} onValueChange={([v]) => onChange(v)} />
+  </div>
+);
 
-  const months = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-  ];
-  
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 10 }, (_, i) => currentYear - 2 + i); // 2 years back, 7 years forward
+interface WeekdayPickerProps {
+  label: string;
+  selected: number[];
+  onChange: (days: number[]) => void;
+}
 
-  const validateInputs = (): boolean => {
-    const errors: string[] = [];
-
-    if (maxWfhPerWeek < 0 || maxWfhPerWeek > MAX_WFH_PER_WEEK) {
-      errors.push(`WFH days per week must be between 0 and ${MAX_WFH_PER_WEEK}`);
-    }
-
-    if (totalLeaves < 0 || totalLeaves > MAX_LEAVES) {
-      errors.push(`Leave credits must be between 0 and ${MAX_LEAVES}`);
-    }
-
-    if (selectedMonth < 0 || selectedMonth > 11) {
-      errors.push("Please select a valid month");
-    }
-
-    if (selectedYear < currentYear - 2 || selectedYear > currentYear + 7) {
-      errors.push("Please select a valid year");
-    }
-
-    if (optimizationMonths < 1 || optimizationMonths > MAX_OPTIMIZATION_MONTHS) {
-      errors.push(`Optimization range must be between 1 and ${MAX_OPTIMIZATION_MONTHS} months`);
-    }
-
-    setValidationErrors(errors);
-    return errors.length === 0;
-  };
-
-  const handleOptimize = async () => {
-    if (!validateInputs()) return;
-
-    setIsOptimizing(true);
-    try {
-      await onOptimize();
-    } finally {
-      setIsOptimizing(false);
-    }
-  };
-
-  const handleLeavesChange = (value: number) => {
-    if (value >= 0 && value <= MAX_LEAVES) {
-      setTotalLeaves(value);
-      setValidationErrors(prev => prev.filter(err => !err.includes("Leave credits")));
-      // Auto-optimize when leave credits change
-      if (validateInputs()) {
-        onOptimize();
-      }
-    }
-  };
-
-  const handleWfhChange = (value: number) => {
-    setMaxWfhPerWeek(value);
-    // Auto-optimize when WFH days change
-    if (validateInputs()) {
-      onOptimize();
-    }
-  };
-
-  const handleMonthChange = (value: string) => {
-    setSelectedMonth(parseInt(value));
-    if (validateInputs()) {
-      onOptimize();
-    }
-  };
-
-  const handleYearChange = (value: string) => {
-    setSelectedYear(parseInt(value));
-    if (validateInputs()) {
-      onOptimize();
-    }
-  };
-
-  const handleOptimizationMonthsChange = (value: number) => {
-    setOptimizationMonths(value);
-    if (validateInputs()) {
-      onOptimize();
-    }
-  };
-
-  const handleStrategyChange = (value: string) => {
-    setStrategy(value as "A" | "B");
-    if (validateInputs()) {
-      onOptimize();
-    }
-  };
-
-  const handleMaxLeavesPerMonthChange = (value: number) => {
-    setMaxLeavesPerMonth(value);
-    if (validateInputs()) {
-      onOptimize();
-    }
-  };
-  
+const WeekdayPicker: React.FC<WeekdayPickerProps> = ({ label, selected, onChange }) => {
+  const { formatDate } = useLanguage();
   return (
-    <Card className="h-full">
+    <div role="group" aria-label={label} className="space-y-2">
+      <div className="text-sm font-medium">{label}</div>
+      <div className="grid grid-cols-7 gap-1">
+        {[1, 2, 3, 4, 5, 6, 0].map(day => {
+          const date = new Date(2026, 1, 1 + day); // Feb 1, 2026 is a Sunday.
+          const on = selected.includes(day);
+          return (
+            <Button
+              key={day}
+              type="button"
+              size="sm"
+              variant={on ? 'default' : 'outline'}
+              className="px-0 text-xs"
+              aria-pressed={on}
+              aria-label={formatDate(date, { weekday: 'long' })}
+              onClick={() => onChange(on ? selected.filter(d => d !== day) : [...selected, day].sort())}
+            >
+              {formatDate(date, { weekday: 'short' })}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+interface ControlPanelProps {
+  config: PlannerConfig;
+  today: Date;
+  onChange: (patch: Partial<Omit<PlannerConfig, 'marks'>>) => void;
+}
+
+const ControlPanel: React.FC<ControlPanelProps> = ({ config, today, onChange }) => {
+  const { t } = useLanguage();
+  return (
+    <Card>
       <CardHeader>
-        <CardTitle>Optimization Controls</CardTitle>
+        <CardTitle className="text-xl">{t('settings')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <Label htmlFor="wfh-slider">Max WFH Days Per Week</Label>
-            <span className="text-lg font-medium text-primary">{maxWfhPerWeek}</span>
-          </div>
-          <Slider 
-            id="wfh-slider"
-            min={0} 
-            max={5} 
-            step={1} 
-            value={[maxWfhPerWeek]}
-            onValueChange={(value) => handleWfhChange(value[0])}
-          />
-        </div>
-        
-        <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <Label htmlFor="leaves-slider">Available Leave Credits</Label>
-            <span className="text-lg font-medium text-primary">{totalLeaves}</span>
-          </div>
-          <Slider
-            id="leaves-slider"
-            min={0}
-            max={MAX_LEAVES}
-            step={1} 
-            value={[totalLeaves]}
-            onValueChange={(value) => handleLeavesChange(value[0])}
-          />
-        </div>
-        
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="month-select">Month</Label>
-            <Select
-              value={selectedMonth.toString()}
-              onValueChange={handleMonthChange}
-            >
-              <SelectTrigger id="month-select">
-                <SelectValue placeholder="Select month" />
-              </SelectTrigger>
-              <SelectContent>
-                {months.map((month, index) => (
-                  <SelectItem key={month} value={index.toString()}>
-                    {month}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          
-          <div className="space-y-2">
-            <Label htmlFor="year-select">Year</Label>
-            <Select
-              value={selectedYear.toString()}
-              onValueChange={handleYearChange}
-            >
-              <SelectTrigger id="year-select">
-                <SelectValue placeholder="Select year" />
-              </SelectTrigger>
-              <SelectContent>
-                {years.map((year) => (
-                  <SelectItem key={year} value={year.toString()}>
-                    {year}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <Label htmlFor="range-slider">Optimization Range</Label>
-            <span className="text-sm font-medium text-primary">{optimizationMonths} months</span>
-          </div>
-          <Slider 
-            id="range-slider"
-            min={1} 
-            max={6} 
-            step={1} 
-            value={[optimizationMonths]}
-            onValueChange={(value) => handleOptimizationMonthsChange(value[0])}
-          />
-          <p className="text-xs text-muted-foreground">
-            Optimize schedule across {optimizationMonths} month{optimizationMonths > 1 ? 's' : ''} starting from today
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <Label htmlFor="leaves-per-month-slider">Max Leaves Per Month</Label>
-            <span className="text-sm font-medium text-primary">{maxLeavesPerMonth === MAX_LEAVES ? 'No limit' : maxLeavesPerMonth}</span>
-          </div>
-          <Slider
-            id="leaves-per-month-slider"
-            min={1}
-            max={MAX_LEAVES}
-            step={1}
-            value={[Math.min(maxLeavesPerMonth, MAX_LEAVES)]}
-            onValueChange={(value) => handleMaxLeavesPerMonthChange(value[0])}
-          />
-          <p className="text-xs text-muted-foreground">
-            {maxLeavesPerMonth >= MAX_LEAVES
-              ? 'No per-month limit on leave allocation'
-              : `At most ${maxLeavesPerMonth} leave{maxLeavesPerMonth > 1 ? 's' : ''} per month`}
-          </p>
-        </div>
-
-        <div className="space-y-2">
-          <Label>Optimization Strategy</Label>
-          <Select value={strategy} onValueChange={handleStrategyChange}>
-            <SelectTrigger>
+          <Label htmlFor="goal">{t('goal')}</Label>
+          <Select value={config.goal} onValueChange={goal => onChange({ goal: goal as Goal })}>
+            <SelectTrigger id="goal">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="A">Strategy A: WFH First</SelectItem>
-              <SelectItem value="B">Strategy B: Leave First</SelectItem>
+              {GOALS.map(goal => (
+                <SelectItem key={goal} value={goal}>
+                  {t(`goal_${goal}`)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            {strategy === "A"
-              ? "Prioritizes WFH days (more constrained) before using leave credits"
-              : "Prioritizes leave credits before using WFH days"}
-          </p>
+          <p className="text-xs text-muted-foreground">{t(`goal_${config.goal}_hint`)}</p>
         </div>
 
-        {validationErrors.length > 0 && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              <ul className="list-disc list-inside">
-                {validationErrors.map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
-        
-        <Button 
-          className="w-full bg-primary hover:bg-primary/90" 
-          onClick={handleOptimize}
-          disabled={isOptimizing || validationErrors.length > 0}
-        >
-          {isOptimizing ? "Optimizing..." : "Optimize My Schedule"}
-        </Button>
+        <SliderField
+          label={t('wfhPerWeek')}
+          display={String(config.wfhPerWeek)}
+          value={config.wfhPerWeek}
+          min={0}
+          max={MAX_WFH_PER_WEEK}
+          onChange={wfhPerWeek => onChange({ wfhPerWeek })}
+        />
+        <SliderField
+          label={t('leaveCredits')}
+          display={String(config.leaves)}
+          value={config.leaves}
+          min={0}
+          max={MAX_LEAVES}
+          step={0.5}
+          onChange={leaves => onChange({ leaves })}
+        />
+
+        <div className="space-y-2">
+          <Label htmlFor="start-date">{t('startDate')}</Label>
+          <div className="flex gap-2">
+            <Input
+              id="start-date"
+              type="date"
+              min={MIN_START}
+              max={MAX_START}
+              value={config.start ?? toIso(today)}
+              onChange={e => isStartDate(e.target.value) && onChange({ start: e.target.value })}
+            />
+            {config.start && (
+              <Button type="button" variant="outline" onClick={() => onChange({ start: null })}>
+                {t('useToday')}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <SliderField
+          label={t('range')}
+          display={t(config.months === 1 ? 'months_one' : 'months_other', { n: config.months })}
+          value={config.months}
+          min={1}
+          max={MAX_MONTHS}
+          onChange={months => onChange({ months })}
+        />
+
+        <Collapsible>
+          <CollapsibleTrigger className="group flex w-full items-center justify-between rounded-sm text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {t('workRules')}
+            <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="space-y-6 pt-4">
+            <div className="space-y-2">
+              <Label htmlFor="location">{t('location')}</Label>
+              <Select
+                value={config.location || NO_LOCATION}
+                onValueChange={value => onChange({ location: value === NO_LOCATION ? '' : value })}
+              >
+                <SelectTrigger id="location">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_LOCATION}>{t('locationNone')}</SelectItem>
+                  {LOCATIONS.map(({ id, name }) => (
+                    <SelectItem key={id} value={id}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <WeekdayPicker label={t('restDays')} selected={config.restDays} onChange={restDays => onChange({ restDays })} />
+            <WeekdayPicker
+              label={t('officeDays')}
+              selected={config.officeDays}
+              onChange={officeDays => onChange({ officeDays })}
+            />
+            <SliderField
+              label={t('monthCap')}
+              display={config.monthCap === null ? t('noLimit') : String(config.monthCap)}
+              value={config.monthCap ?? 11}
+              min={1}
+              max={11}
+              onChange={cap => onChange({ monthCap: cap === 11 ? null : cap })}
+            />
+          </CollapsibleContent>
+        </Collapsible>
       </CardContent>
     </Card>
   );

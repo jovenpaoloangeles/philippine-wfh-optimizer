@@ -4,7 +4,7 @@
 export interface HolidayDescription {
   name: string;
   description: string;
-  type: 'regular' | 'special' | 'special-working';
+  type: 'regular' | 'special';
   historical?: string;
 }
 
@@ -75,12 +75,6 @@ export const holidayDescriptions: Record<string, HolidayDescription> = {
     type: 'special',
     historical: "Reflects the strong Chinese influence on Philippine culture and history."
   },
-  "People Power Anniversary": {
-    name: "People Power Anniversary",
-    description: "Commemorates the 1986 peaceful revolution that toppled the Marcos dictatorship.",
-    type: 'special',
-    historical: "The EDSA People Power Revolution restored democracy in the Philippines from February 22-25, 1986."
-  },
   "Black Saturday": {
     name: "Black Saturday",
     description: "Christian holy day following Good Friday, commemorating Jesus' burial.",
@@ -123,11 +117,27 @@ export const holidayDescriptions: Record<string, HolidayDescription> = {
     type: 'special',
     historical: "Filipinos believe loud noises and fireworks drive away evil spirits for the coming year."
   },
-  "EDSA People Power Revolution Anniversary": {
-    name: "EDSA People Power Revolution Anniversary",
-    description: "Commemorates the 1986 peaceful revolution (declared as special working day for 2026).",
-    type: 'special-working',
-    historical: "In 2026, this was declared a special working day instead of a special non-working holiday."
+  "All Saints' Day Eve": {
+    name: "All Saints' Day Eve",
+    description: "The day before All Saints' Day, when many families travel to their hometowns.",
+    type: 'special'
+  },
+  "Eid'l Fitr": {
+    name: "Eid'l Fitr (Feast of Ramadhan)",
+    description: "Marks the end of Ramadan, the Islamic holy month of fasting.",
+    type: 'regular',
+    historical: "The date follows the Islamic calendar and is proclaimed shortly before it, on the advice of the National Commission on Muslim Filipinos."
+  },
+  "Eid'l Adha": {
+    name: "Eid'l Adha (Feast of Sacrifice)",
+    description: "Honors Abraham's willingness to sacrifice his son in obedience to God.",
+    type: 'regular',
+    historical: "The date follows the Islamic calendar and is proclaimed shortly before it, on the advice of the National Commission on Muslim Filipinos."
+  },
+  "Election Day": {
+    name: "Election Day",
+    description: "National and local elections.",
+    type: 'special'
   }
 };
 
